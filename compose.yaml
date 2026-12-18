@@ -1,0 +1,28 @@
+# ==============================================================================
+# ORQUESTACIÓN LOCAL - PORTAL WEB AGENDATURNOS
+# Archivo: compose.yaml
+# ==============================================================================
+services:
+  agendaturnos-web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: agendaturnos-portal
+    # Publica el puerto 8080 del host hacia el puerto 80 interno de Nginx
+    ports:
+      - "8080:80"
+    # Reinicio automático salvo detención explícita
+    restart: unless-stopped
+    # Comprobación de salud interna usando wget (incluido en nginx:alpine)
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost/verificacion.html || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    networks:
+      - agendaturnos-red
+
+networks:
+  agendaturnos-red:
+    driver: bridge

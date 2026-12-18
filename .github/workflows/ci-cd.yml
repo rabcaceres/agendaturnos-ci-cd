@@ -1,0 +1,133 @@
+# ==============================================================================
+# PIPELINE CI/CD - PORTAL WEB AGENDATURNOS
+# Archivo: .github/workflows/ci-cd.yml
+# ==============================================================================
+name: CI/CD AgendaTurnos
+
+# Disparadores (Triggers):
+# Activa el pipeline automáticamente ante cada push directo a 'main' o cuando
+# se abre/actualiza un pull request dirigido a la rama 'main'.
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+# Permisos mínimos requeridos para leer el contenido del repositorio
+permissions:
+  contents: read
+
+jobs:
+  # ============================================================================
+  # JOB 1: BUILD (Construcción y validación de infraestructura)
+  # ============================================================================
+  build:
+    name: Build - Validación IaC y Construcción de Imagen
+    runs-on: ubuntu-latest
+
+    steps:
+      # Descarga el código fuente del repositorio en el runner
+      - name: Obtener código del repositorio (Checkout)
+        uses: actions/checkout@v4
+
+      # Verifica que compose.yaml sea sintácticamente válido antes de levantar servicios
+      - name: Validar configuración de Docker Compose
+        run: docker compose config
+
+      # Construye la imagen Docker de AgendaTurnos (Nginx + archivos estáticos)
+      # y la etiqueta con el SHA del commit para asegurar trazabilidad
+      - name: Construir imagen Docker de AgendaTurnos
+        run: docker build --tag agendaturnos:${{ github.sha }} .
+
+  # ============================================================================
+  # JOB 2: TEST (Pruebas automatizadas de contenido y ruta de verificación)
+  # ============================================================================
+  test:
+    name: Test - Verificación de Contenido y Ruta verificacion.html
+    runs-on: ubuntu-latest
+    # Dependencia: solo inicia si el job 'build' finalizó correctamente
+    needs: build
+
+    steps:
+      # Descarga el código fuente para acceder a los archivos de prueba y Compose
+      - name: Obtener código del repositorio (Checkout)
+        uses: actions/checkout@v4
+
+      # Construye la imagen y levanta el contenedor temporalmente en el puerto 8080
+      - name: Levantar contenedor de pruebas
+        run: |
+          docker compose up -d --build
+          sleep 3
+          docker compose ps
+
+      # Comprueba que la página principal responda HTTP 200 y contenga los elementos
+      # mínimos del portal AgendaTurnos (especialidades, horarios y formulario)
+      - name: Verificar contenido principal de AgendaTurnos (/)
+        run: |
+          echo "=== Verificando respuesta HTTP y contenido de http://localhost:8080/ ==="
+          BODY=$(curl --fail --silent --show-error http://localhost:8080/)
+          echo "$BODY" | grep -qi "AgendaTurnos" || (echo "Error: Falta título AgendaTurnos" && exit 1)
+          echo "$BODY" | grep -qi "especialidades" || (echo "Error: Falta sección de especialidades" && exit 1)
+          echo "$BODY" | grep -qi "horarios" || (echo "Error: Falta sección de horarios" && exit 1)
+          echo "$BODY" | grep -qi "<form" || (echo "Error: Falta formulario de solicitud de hora" && exit 1)
+          echo "Contenido principal validado correctamente."
+
+      # Comprueba que la ruta obligatoria /verificacion.html responda HTTP 200
+      - name: Verificar ruta /verificacion.html
+        run: |
+          echo "=== Verificando http://localhost:8080/verificacion.html ==="
+          curl --fail --silent --show-error http://localhost:8080/verificacion.html | tee /tmp/verificacion.html
+          grep -qi "verificaci" /tmp/verificacion.html || (echo "Error: Contenido de verificacion.html inválido" && exit 1)
+          echo "Ruta verificacion.html operativa."
+
+      # Salida segura: muestra logs si hubo fallas y detiene los contenedores de prueba
+      - name: Capturar logs y limpiar entorno de pruebas
+        if: always()
+        run: |
+          docker compose logs --no-color
+          docker compose down --remove-orphans
+
+  # ============================================================================
+  # JOB 3: DEPLOY (Despliegue controlado en entorno de desarrollo simulado)
+  # ============================================================================
+  deploy:
+    name: Deploy - Despliegue Controlado en Entorno Simulado
+    runs-on: ubuntu-latest
+    # Dependencia: el despliegue exige que 'build' y 'test' hayan sido aprobados
+    needs: [ build, test ]
+    # Condición: solo despliega cuando el cambio ya está en 'main' (push),
+    # evitando desplegar desde un pull request antes de su revisión y fusión
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    environment: development
+
+    steps:
+      # Descarga exactamente la versión aprobada en los jobs previos
+      - name: Obtener versión aprobada del repositorio
+        uses: actions/checkout@v4
+
+      # Ejecuta el despliegue controlado en el entorno simulado con Docker Compose
+      - name: Desplegar servicio con Docker Compose (Entorno Simulado)
+        run: |
+          docker compose up -d --build
+          docker compose ps
+
+      # Comprobación post-despliegue con reintentos para confirmar disponibilidad real
+      - name: Verificar disponibilidad del servicio desplegado
+        run: |
+          for intento in {1..6}; do
+            if curl --fail --silent http://localhost:8080/verificacion.html > /dev/null; then
+              echo "Servicio AgendaTurnos verificado en http://localhost:8080/verificacion.html"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Error: El servicio no respondió tras el despliegue."
+          docker compose logs --no-color
+          exit 1
+
+      # Salida segura: conserva evidencia en logs y libera los recursos del runner
+      - name: Registrar estado final y detener entorno simulado
+        if: always()
+        run: |
+          docker compose logs --tail 20 --no-color
+          docker compose down --remove-orphans

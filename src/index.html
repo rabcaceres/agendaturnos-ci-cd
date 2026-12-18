@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AgendaTurnos | Portal de Información y Solicitud de Horas Médicas</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; background: #f1f5f9; color: #0f172a; }
+    header { background: #0f766e; color: #fff; padding: 1.5rem 2rem; }
+    nav a { color: #fff; margin-right: 1rem; text-decoration: none; font-weight: 600; }
+    main { max-width: 880px; margin: 2rem auto; padding: 0 1rem; display: grid; gap: 1.5rem; }
+    section { background: #fff; padding: 1.5rem; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+    label { display: block; font-weight: 600; margin: 0.75rem 0 0.25rem; }
+    input, select { width: 100%; padding: 0.5rem; border: 1px solid #cbd5e1; border-radius: 4px; box-sizing: border-box; }
+    button { margin-top: 1rem; background: #0f766e; color: #fff; border: none; padding: 0.7rem 1.25rem; border-radius: 4px; cursor: pointer; font-weight: 600; }
+    footer { text-align: center; padding: 1.5rem; color: #475569; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>AgendaTurnos</h1>
+    <p>Portal de información médica y solicitud de horas de atención</p>
+    <nav>
+      <a href="#especialidades">Especialidades</a>
+      <a href="#horarios">Horarios</a>
+      <a href="#solicitud">Solicitar Hora</a>
+      <a href="verificacion.html">Estado del Servicio</a>
+    </nav>
+  </header>
+
+  <main>
+    <section id="especialidades">
+      <h2>Especialidades Disponibles</h2>
+      <ul>
+        <li><strong>Medicina General:</strong> Evaluación integral y control preventivo.</li>
+        <li><strong>Pediatría:</strong> Atención infantil y seguimiento clínico.</li>
+        <li><strong>Cardiología:</strong> Diagnóstico cardiovascular y control crónico.</li>
+      </ul>
+    </section>
+
+    <section id="horarios">
+      <h2>Horarios de Atención</h2>
+      <ul>
+        <li><strong>Lunes a Viernes:</strong> 08:00 a 19:00 hrs</li>
+        <li><strong>Sábados:</strong> 09:00 a 13:30 hrs</li>
+        <li><strong>Domingos y Festivos:</strong> Cerrado</li>
+      </ul>
+    </section>
+
+    <section id="solicitud">
+      <h2>Solicitud de Hora Médica</h2>
+      <form id="turno-form">
+        <label for="nombre">Nombre completo</label>
+        <input type="text" id="nombre" name="nombre" required placeholder="Ej. Camila Soto">
+
+        <label for="especialidad">Especialidad</label>
+        <select id="especialidad" name="especialidad" required>
+          <option value="">Seleccione una especialidad</option>
+          <option value="medicina-general">Medicina General</option>
+          <option value="pediatria">Pediatría</option>
+          <option value="cardiologia">Cardiología</option>
+        </select>
+
+        <label for="fecha">Fecha preferente</label>
+        <input type="date" id="fecha" name="fecha" required>
+
+        <button type="submit">Solicitar Hora</button>
+      </form>
+      <p id="confirmacion" hidden>Solicitud registrada correctamente.</p>
+    </section>
+  </main>
+
+  <footer>
+    <p>AgendaTurnos &copy; 2026 &mdash; <a href="verificacion.html">Página de verificación</a></p>
+  </footer>
+
+  <script>
+    document.getElementById('turno-form').addEventListener('submit', function (event) {
+      event.preventDefault();
+      document.getElementById('confirmacion').hidden = false;
+    });
+  </script>
+</body>
+</html>
